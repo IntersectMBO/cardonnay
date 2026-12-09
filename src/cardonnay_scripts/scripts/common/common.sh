@@ -69,6 +69,31 @@ cardano_cli_log() {
   return "$?"
 }
 
+prepare_dijkstra_genesis_spec() (
+  local spec="${1:?Missing Dijkstra genesis spec}"
+  local defaults_dir
+  defaults_dir="$(mktemp -d "${STATE_CLUSTER}/dijkstra-defaults.XXXXXX")" || return
+  trap 'rm -rf -- "$defaults_dir"' EXIT
+
+  # Master and leios-main can report the same CLI version but expect different
+  # Plutus V4 lengths and reference-input cost keys. Use the CLI's generated defaults.
+  cardano_cli_log latest genesis create-testnet-data \
+    --genesis-keys 0 --testnet-magic "$NETWORK_MAGIC" --out-dir "$defaults_dir" || return
+
+  jq -e --slurpfile defaults "$defaults_dir/dijkstra-genesis.json" '
+    $defaults[0].plutusV4CostModel as $cost_model
+    | if ($cost_model | type) == "array"
+      then .plutusV4CostModel |= .[:($cost_model | length)]
+      else .
+      end
+    | if ($defaults[0] | has("refInputsCostPerMultiAssetPolicy")) and has("refInputsCostPerMultiAssetByte")
+      then .refInputsCostPerMultiAssetPolicy //= .refInputsCostPerMultiAssetByte
+        | del(.refInputsCostPerMultiAssetByte)
+      else .
+      end
+    ' "$spec" > "$defaults_dir/spec.json" && mv "$defaults_dir/spec.json" "$spec"
+)
+
 check_spend_success() {
   : "${NETWORK_MAGIC:?NETWORK_MAGIC is required}"
 

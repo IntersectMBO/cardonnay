@@ -158,6 +158,8 @@ initialize_globals() {
 create_genesis() {
   local start_time_shelley start_time i key era index
 
+  prepare_dijkstra_genesis_spec "${TESTNET_DATA_DIR}/genesis.dijkstra.spec.json"
+
   start_time_shelley="$(date --utc +"%Y-%m-%dT%H:%M:%SZ" --date="5 seconds")"
   start_time="$(date +%s --date="$start_time_shelley")"
   echo "$start_time" > "${STATE_CLUSTER}/cluster_start_time"
