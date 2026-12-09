@@ -730,7 +730,7 @@ startsecs=5
 EoF
   fi
 
-  if [ -n "${DBSYNC_SCHEMA_DIR:-}" ] && is_truthy "${SMASH:-}"; then
+  if [ -n "${DBSYNC_SCHEMA_DIR:-}" ] && is_truthy "${HAS_SMASH:-}"; then
     command -v cardano-smash-server > /dev/null 2>&1 || \
       { echo "The \`cardano-smash-server\` binary not found, line $LINENO in ${BASH_SOURCE[0]}" >&2; exit 1; }
 
@@ -927,7 +927,7 @@ start_optional_services() {
     supervisorctl -s "unix:///${SUPERVISORD_SOCKET_PATH}" start dbsync
   fi
 
-  if [ -n "${DBSYNC_SCHEMA_DIR:-}" ] && is_truthy "${SMASH:-}"; then
+  if [ -n "${DBSYNC_SCHEMA_DIR:-}" ] && is_truthy "${HAS_SMASH:-}"; then
     echo "Starting smash"
     supervisorctl -s "unix:///${SUPERVISORD_SOCKET_PATH}" start smash
   fi

@@ -135,7 +135,7 @@ Set these env vars **before** `cardonnay create`:
 | Env var | Effect |
 | --- | --- |
 | `DBSYNC_SCHEMA_DIR` | Path to the db-sync schema dir; enables db-sync. |
-| `SMASH` | Truthy (`1`/`true`/`yes`/`on`) also starts a SMASH server. |
+| `HAS_SMASH` | Truthy (`1`/`true`/`yes`/`on`) also starts a SMASH server. |
 | `DBSYNC_ALLOW_PRIVATE_OFFCHAIN_URLS` | Truthy lets db-sync fetch off-chain anchor data (pool/governance metadata) served from `localhost`. Needed on a local testnet; off by default. |
 
 ```sh

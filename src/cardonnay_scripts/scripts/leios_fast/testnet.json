@@ -3,7 +3,7 @@
     "description": "Local testnet that starts in Dijkstra and has epoch length suitable for EBs.",
     "control_env": {
         "DBSYNC_SCHEMA_DIR": "will start and configure db-sync if the value is path to db-sync schema directory",
-        "SMASH": "if set, will start and configure smash",
+        "HAS_SMASH": "if truthy and db-sync is enabled, will start and configure SMASH",
         "ENABLE_EXPERIMENTAL": "if set, experimental features will be enabled in the local cluster",
         "UTXO_BACKEND": "'mem', 'disk', 'disklmdb' or `empty`, default is `empty` (mem without configuration) if unset",
         "NO_CC": "if set, will not create committee",
