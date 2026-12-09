@@ -195,6 +195,9 @@ create_genesis() {
 
   if [ ! -e "${STATE_CLUSTER}/shelley/genesis.dijkstra.json" ] \
     && [ -e "${STATE_CLUSTER}/shelley/genesis.dijkstra.spec.json" ]; then
+    if [ "$PROTOCOL_VERSION" -ge 11 ] || is_truthy "${ENABLE_EXPERIMENTAL:-}"; then
+      prepare_dijkstra_genesis_spec "${STATE_CLUSTER}/shelley/genesis.dijkstra.spec.json"
+    fi
     cp "${STATE_CLUSTER}/shelley/genesis.dijkstra.spec.json" \
       "${STATE_CLUSTER}/shelley/genesis.dijkstra.json"
   fi

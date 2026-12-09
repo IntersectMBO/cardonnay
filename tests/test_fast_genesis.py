@@ -97,7 +97,7 @@ class FastGenesisTest(unittest.TestCase):
             self._check_outputs(state, scriptsdir, pools, 11 if hard_fork else protocol, no_cc)
 
             commands = (workdir / "commands.log").read_text(encoding="utf-8")
-            self.assertIn("latest genesis create-testnet-data", commands)
+            self.assertIn("latest genesis create-testnet-data --spec-shelley", commands)
             self.assertNotIn("genesis create-staked", commands)
             self.assertNotIn("byron genesis genesis", commands)
 
@@ -162,10 +162,24 @@ class FastGenesisTest(unittest.TestCase):
         self.assertEqual(byron["startTime"], int((state / "cluster_start_time").read_text()))
         self.assertEqual(byron["protocolConsts"]["k"], shelley["securityParam"])
         self.assertEqual(byron["protocolConsts"]["protocolMagic"], shelley["networkMagic"])
-        self.assertEqual(
-            self._read_json(shelley_dir / "genesis.dijkstra.json"),
-            self._read_json(scriptsdir / "genesis.dijkstra.spec.json"),
-        )
+        dijkstra = self._read_json(shelley_dir / "genesis.dijkstra.json")
+        dijkstra_spec = self._read_json(shelley_dir / "genesis.dijkstra.spec.json")
+        dijkstra_template = self._read_json(scriptsdir / "genesis.dijkstra.spec.json")
+        if "plutusV4CostModel" in dijkstra:
+            self.assertEqual(dijkstra, dijkstra_spec)
+            cost_model_len = len(dijkstra["plutusV4CostModel"])
+            dijkstra_template["plutusV4CostModel"] = dijkstra_template["plutusV4CostModel"][
+                :cost_model_len
+            ]
+        else:
+            # Older CLIs emit only the Dijkstra genesis fields they recognize.
+            self.assertTrue(dijkstra)
+            self.assertEqual(dijkstra, {key: dijkstra_spec[key] for key in dijkstra})
+        if "refInputsCostPerMultiAssetPolicy" in dijkstra:
+            dijkstra_template["refInputsCostPerMultiAssetPolicy"] = dijkstra_template.pop(
+                "refInputsCostPerMultiAssetByte"
+            )
+        self.assertEqual(dijkstra_spec, dijkstra_template)
         config = self._read_json(state / "config-pool1.json")
         eras = ("Shelley", "Alonzo", "Conway", "Dijkstra")
         for era in eras:
