@@ -91,6 +91,10 @@
     "TurnOnLogMetrics": true,
     "TurnOnLogging": true,
     "EnableP2P": true,
+    "LeiosAnnouncementAgeLimits": {
+        "Send": 15,
+        "Receive": 30
+    },
     "MaxConcurrencyBulkSync": 2,
     "MaxConcurrencyDeadline": 4,
     "TargetNumberOfRootPeers": 100,
