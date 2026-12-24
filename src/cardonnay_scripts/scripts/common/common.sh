@@ -897,6 +897,30 @@ EoF
   chmod u+x "${STATE_CLUSTER}"/{supervisorctl*,supervisord_*,stop-cluster}
 }
 
+wait_for_node_ready() {
+  : "${1:?Missing node socket path}"
+  : "${NETWORK_MAGIC:?NETWORK_MAGIC is required}"
+
+  # All sockets share one retry window.
+  local deadline=$((SECONDS + 30))
+  local socket_path query_output remaining probe_timeout
+  for socket_path in "$@"; do
+    query_output="readiness deadline expired"
+    while (( (remaining = deadline - SECONDS) > 0 )); do
+      probe_timeout=$((remaining < 3 ? remaining : 3))
+      if query_output="$(timeout -k 1s "${probe_timeout}s" cardano-cli latest query tip \
+        --testnet-magic "$NETWORK_MAGIC" --socket-path "$socket_path" 2>&1)"; then
+        continue 2
+      fi
+      sleep 1
+    done
+
+    printf 'Node socket %s did not answer a tip query: %s\n' \
+      "$socket_path" "${query_output:-query timed out}" >&2
+    return 1
+  done
+}
+
 start_cluster_nodes() {
   if is_truthy "${DRY_RUN:-}"; then
     echo "Dry run, not starting cluster"
@@ -1185,6 +1209,7 @@ use_genesis_mode() {
   : "${NETWORK_MAGIC:?NETWORK_MAGIC is required}"
   : "${NUM_POOLS:?NUM_POOLS is required}"
   : "${SUPERVISORD_SOCKET_PATH:?SUPERVISORD_SOCKET_PATH is required}"
+  : "${CARDANO_NODE_SOCKET_PATH:?CARDANO_NODE_SOCKET_PATH is required}"
 
   echo "Setting up GenesisMode for pools, restarting nodes"
 
@@ -1196,8 +1221,14 @@ use_genesis_mode() {
   [ -e "${STATE_CLUSTER}/peer-snapshot.json" ] || \
     { echo "Failed to get peer snapshot from pool1, line $LINENO in ${BASH_SOURCE[0]}" >&2; exit 1; }
 
+  local -a socket_paths=("${STATE_CLUSTER}/bft1.socket")
+  if [ "$CARDANO_NODE_SOCKET_PATH" != "${socket_paths[0]}" ]; then
+    socket_paths+=("$CARDANO_NODE_SOCKET_PATH")
+  fi
+
   local i
   for ((i=1; i<="${NUM_POOLS}"; i++)); do
+    socket_paths+=("${STATE_CLUSTER}/pool${i}.socket")
     jq '
       .localRoots[] += {"trustable": true}
       | .peerSnapshotFile = "peer-snapshot.json"
@@ -1209,7 +1240,10 @@ use_genesis_mode() {
     mv -f "${STATE_CLUSTER}/config-pool${i}.tmp.json" "${STATE_CLUSTER}/config-pool${i}.json"
   done
 
-  supervisorctl -s unix:///"${SUPERVISORD_SOCKET_PATH}" restart nodes:
+  supervisorctl -s unix:///"${SUPERVISORD_SOCKET_PATH}" restart nodes: || return
+
+  # Supervisor checks process uptime, so the node can still be opening its database.
+  wait_for_node_ready "${socket_paths[@]}"
 }
 
 _fund_address() {
