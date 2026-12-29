@@ -1210,6 +1210,7 @@ use_genesis_mode() {
   : "${NUM_POOLS:?NUM_POOLS is required}"
   : "${SUPERVISORD_SOCKET_PATH:?SUPERVISORD_SOCKET_PATH is required}"
   : "${CARDANO_NODE_SOCKET_PATH:?CARDANO_NODE_SOCKET_PATH is required}"
+  : "${TX_SUBMISSION_DELAY:?TX_SUBMISSION_DELAY is required}"
 
   echo "Setting up GenesisMode for pools, restarting nodes"
 
@@ -1243,7 +1244,14 @@ use_genesis_mode() {
   supervisorctl -s unix:///"${SUPERVISORD_SOCKET_PATH}" restart nodes: || return
 
   # Supervisor checks process uptime, so the node can still be opening its database.
-  wait_for_node_ready "${socket_paths[@]}"
+  wait_for_node_ready "${socket_paths[@]}" || return
+
+  # Tip queries can succeed before the new peer connections start relaying transactions.
+  # Let the configured delay elapse before funding addresses or starting workloads.
+  if [ "$TX_SUBMISSION_DELAY" != 0 ]; then
+    echo "Waiting ${TX_SUBMISSION_DELAY} seconds for transaction relay after GenesisMode restart"
+    sleep "$TX_SUBMISSION_DELAY"
+  fi
 }
 
 _fund_address() {
